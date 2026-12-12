@@ -64,6 +64,7 @@ func _build_motor(box: VBoxContainer) -> void:
 	stop.custom_minimum_size.y = 52
 	stop.modulate = Color(1.0, 0.45, 0.4)
 	_labels["status"] = _add_label(box, "")
+	_labels["status"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_motor_on = CheckButton.new()
 	_motor_on.text = "Motor on"
 	_motor_on.toggled.connect(_on_motor_toggled)

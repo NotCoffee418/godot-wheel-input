@@ -4,8 +4,9 @@
 # copies of the library that the Godot editor makes while it is open
 ~*
 
-# C++ build output, the finished library in bin/ does belong in git
+# C++ build output, the release workflow builds its own library
 native/build/
+addons/wheel_input/bin/*.dll
 
 # editors and operating systems
 .vs/

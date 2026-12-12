@@ -23,6 +23,7 @@ const STATUS: Array[String] = [
 const STATE_READY := 1
 const STATE_ACTIVE := 2
 const STATE_TAKEN := 5
+const LIBRARY := "res://addons/wheel_input/bin/wheel_motor.dll"
 
 ## Constant resistance while turning, 0 .. 1.
 var friction := 0.0:
@@ -61,7 +62,14 @@ func available() -> bool:
 func status() -> String:
 	if _driver:
 		return STATUS[_state()]
-	return STATUS[0] if ClassDB.class_exists(&"WheelMotorDriver") else "the native library is missing"
+	if ClassDB.class_exists(&"WheelMotorDriver"):
+		return STATUS[0]
+	if OS.get_name() != "Windows":
+		return "only works on Windows"
+	# the releases include the library, a clone of the repo does not
+	if OS.has_feature("editor") and not FileAccess.file_exists(LIBRARY):
+		return "wheel_motor.dll is missing, run addons/wheel_input/native/build.bat and restart Godot"
+	return "the native library is not loaded"
 
 
 ## -1 full left .. 1 full right. Read from the wheel itself, so it is also right just after launch.

@@ -1,0 +1,45 @@
+# Builds wheel_motor.dll and makes a GitHub release with the addon ZIP when a tag like v1.0 or v0.1-alpha is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest # for Visual Studio
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build wheel_motor.dll
+        shell: cmd
+        run: call addons\wheel_input\native\build.bat
+
+      # .gitattributes keeps everything outside addons/ out of the ZIP
+      - name: Make the ZIP
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed -i "s/^version=.*/version=\"$version\"/" addons/wheel_input/plugin.cfg
+          git add addons/wheel_input/plugin.cfg
+          git add --force addons/wheel_input/bin/wheel_motor.dll # it is in .gitignore
+          git archive --format=zip -o "wheel_input_$version.zip" "$(git write-tree)"
+          unzip -l "wheel_input_$version.zip"
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          case "$version" in
+            *-*|*alpha*|*beta*|*rc*) label=--prerelease ;;
+            *) label=--latest ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "wheel_input_$version.zip" \
+            --verify-tag --title "Wheel Input $version" "$label" --generate-notes \
+            --notes "Made for Godot 4.8. Download \`wheel_input_$version.zip\` and copy its \`addons\` folder into your project."

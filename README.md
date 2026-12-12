@@ -11,11 +11,11 @@ Other hardware needs a [mapping file](#other-hardware).
 | Wheel, pedals, shifter, handbrake | yes | untested, probably needs its own mapping files |
 | Force feedback | yes, 64-bit | no |
 
-Made and tested with Godot 4.8. Needs at least 4.4.
+Made for Godot 4.8. It may work from 4.4 on, but that is untested.
 
 ## Install
 
-1. Download the [ZIP of this repo](https://github.com/NotCoffee418/godot-wheel-input/archive/refs/heads/main.zip).
+1. Download `wheel_input_....zip` from the [releases](https://github.com/NotCoffee418/godot-wheel-input/releases).
 2. Copy its `addons` folder into your project folder. If your project already has an `addons` folder, merge them.
 
 The files have to end up in `addons/wheel_input` in your project, the addon doesn't work from another folder.
@@ -27,15 +27,16 @@ Then in Godot:
 3. Open `addons/wheel_input/panel/wheel_panel.tscn` and press F6. This test panel shows if everything is read correctly,
    and can try out the motor.
 
-There is nothing to build, the library for the motor is included.
+There is nothing to build, the releases include the library for the motor. A clone of this repo does not, see
+[Building the library](#building-the-library).
 
 ## Demo
 
 A small car to drive around with, using the pedals, gears, handbrake and force feedback. It also works with a keyboard.
 
-Clone [this repo](https://github.com/NotCoffee418/godot-wheel-input), open it in Godot and press F5. P opens the test panel. The
-code in `demo/demo.gd` is a short example of how to use the addon in a game. The ZIP from [Install](#install) has only
-the addon.
+Clone [this repo](https://github.com/NotCoffee418/godot-wheel-input), [build the library](#building-the-library) if you
+want force feedback, then open the folder in Godot and press F5. P opens the test panel. The code in `demo/demo.gd` is a
+short example of how to use the addon in a game. The ZIP from [Install](#install) has only the addon.
 
 ## Reading the inputs
 
@@ -166,8 +167,9 @@ func set_gas_axis(axis: int) -> void:
 - **A pedal or the handbrake reads 0 until it's used once:** on purpose, Godot doesn't know its real position before that.
 - **Everything reads 0 while tabbed out:** turn off "Ignore Joypad on Unfocused Application" in Project Settings.
   The motor always lets go while tabbed out.
-- **The motor is greyed out in the panel:** the text above it says why. "The native library is missing" usually goes away
-  with Project > Reload Current Project.
+- **The motor is greyed out in the panel:** the text above it says why. "The native library is not loaded" usually goes
+  away with Project > Reload Current Project. If `wheel_motor.dll` is missing, see
+  [Building the library](#building-the-library).
 - **Another program is using the motor:** close other games that use the wheel. It tries again every second.
 - **Menus react to the wheel and pedals:** Godot's own `ui_*` actions listen to every joypad. Remove the joypad events
   from them in the Input Map.
@@ -175,11 +177,23 @@ func set_gas_axis(axis: int) -> void:
 
 ## Building the library
 
-Only needed after changing something in `addons/wheel_input/native/src`. Close Godot and run `build.bat` in
-`addons/wheel_input/native`, which needs Visual Studio with C++. It puts the new `wheel_motor.dll` in
-`addons/wheel_input/bin`, commit that too.
+Only needed if you cloned this repo, or changed something in `addons/wheel_input/native/src`. Without the library
+everything works except force feedback, and Godot prints a few errors about it at launch.
+
+Close Godot and run `addons/wheel_input/native/build.bat`, which needs Visual Studio with C++. It puts `wheel_motor.dll`
+in `addons/wheel_input/bin`. No Visual Studio? Copy that file from the ZIP of a
+[release](https://github.com/NotCoffee418/godot-wheel-input/releases).
 
 `build.bat test` tests the motor code on a simulated wheel. A connected T300 is only read, never moved.
+
+## Releasing a new version
+
+Push a tag that starts with `v`, like `v1.0` or `v0.1-alpha`. GitHub then builds the library and makes a release with the
+ZIP, with that version in its `plugin.cfg`. Versions with a `-`, alpha, beta or rc in the name are marked as pre-release.
+
+## AI use
+
+The code, documentation and demo were made with help from Claude (Anthropic), and tested on real hardware.
 
 ## License
 
