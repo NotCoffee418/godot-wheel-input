@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="back" cx="0.34" cy="0.5" r="0.85">
+      <stop offset="0" stop-color="#3d7fae"/>
+      <stop offset="1" stop-color="#16324a"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3f6fa"/>
+      <stop offset="1" stop-color="#b4bfcc"/>
+    </linearGradient>
+    <g id="holes">
+      <circle cx="-22" cy="0" r="8"/>
+      <circle cx="0" cy="0" r="8"/>
+      <circle cx="22" cy="0" r="8"/>
+    </g>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#back)"/>
+
+  <!-- vibration -->
+  <g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round">
+    <path d="M 124.800 252.200 A 324 324 0 0 0 124.800 467.800" opacity="0.75"/>
+    <path d="M 79.700 236.300 A 372 372 0 0 0 79.700 483.700" opacity="0.35"/>
+    <path d="M 735.200 252.200 A 324 324 0 0 1 735.200 467.800" opacity="0.75"/>
+    <path d="M 780.300 236.300 A 372 372 0 0 1 780.300 483.700" opacity="0.35"/>
+  </g>
+
+  <!-- steering wheel -->
+  <g transform="translate(430 360) rotate(-20)">
+    <g fill="url(#metal)">
+      <path d="M -215 -34 L -60 -46 L -60 46 L -215 22 Z"/>
+      <path d="M 215 -34 L 60 -46 L 60 46 L 215 22 Z"/>
+      <path d="M -42 50 L 42 50 L 30 218 L -30 218 Z"/>
+    </g>
+    <g fill="#16324a">
+      <circle cx="-135" cy="-4" r="13"/>
+      <circle cx="135" cy="-4" r="13"/>
+      <circle cx="0" cy="140" r="13"/>
+    </g>
+    <circle r="232" fill="none" stroke="#12161c" stroke-width="62"/>
+    <circle r="240" fill="none" stroke="#2b323c" stroke-width="30"/>
+    <path d="M -40.300 -228.500 A 232 232 0 0 1 40.300 -228.500" fill="none" stroke="#ff5a3c" stroke-width="62"/>
+    <circle r="82" fill="#12161c"/>
+    <circle r="62" fill="none" stroke="#ff5a3c" stroke-width="9"/>
+    <circle r="40" fill="#2b323c"/>
+  </g>
+
+  <!-- H-pattern shifter -->
+  <g transform="translate(1010 190)">
+    <rect x="-150" y="-125" width="300" height="250" rx="36" fill="#12161c"/>
+    <path d="M -88 -72 V 72 M 0 -72 V 72 M 88 -72 V 72 M -88 0 H 88" fill="none" stroke="#f3f6fa" stroke-width="20" stroke-linecap="round"/>
+    <circle cx="0" cy="-72" r="42" fill="#12161c"/>
+    <circle cx="0" cy="-72" r="34" fill="#ff5a3c"/>
+    <circle cx="-10" cy="-83" r="9" fill="#ffffff" opacity="0.6"/>
+  </g>
+
+  <!-- clutch, brake, throttle -->
+  <g transform="translate(1010 510)">
+    <g fill="#12161c">
+      <rect x="-119" y="-135" width="22" height="110"/>
+      <rect x="-11" y="-135" width="22" height="110"/>
+      <rect x="97" y="-135" width="22" height="110"/>
+      <rect x="-150" y="-146" width="300" height="26" rx="13"/>
+    </g>
+    <g stroke="#12161c" stroke-width="8">
+      <rect x="-150" y="-60" width="84" height="120" rx="16" fill="url(#metal)"/>
+      <rect x="-42" y="-60" width="84" height="120" rx="16" fill="url(#metal)"/>
+      <rect x="66" y="-60" width="84" height="190" rx="16" fill="#ff5a3c"/>
+    </g>
+    <g fill="#12161c">
+      <use xlink:href="#holes" x="-108" y="-28"/>
+      <use xlink:href="#holes" x="-108" y="0"/>
+      <use xlink:href="#holes" x="-108" y="28"/>
+      <use xlink:href="#holes" x="0" y="-28"/>
+      <use xlink:href="#holes" x="0" y="0"/>
+      <use xlink:href="#holes" x="0" y="28"/>
+      <use xlink:href="#holes" x="108" y="-28"/>
+      <use xlink:href="#holes" x="108" y="3"/>
+      <use xlink:href="#holes" x="108" y="34"/>
+      <use xlink:href="#holes" x="108" y="65"/>
+      <use xlink:href="#holes" x="108" y="96"/>
+    </g>
+  </g>
+</svg>
