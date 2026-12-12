@@ -29,7 +29,6 @@ jobs:
           git add addons/wheel_input/plugin.cfg
           git add --force addons/wheel_input/bin/wheel_motor.dll # it is in .gitignore
           git archive --format=zip -o "wheel_input_$version.zip" "$(git write-tree)"
-          unzip -l "wheel_input_$version.zip"
 
       - name: Make the release
         env:
