@@ -92,13 +92,17 @@ func _update_motor(speed: float, slide: float, throttle: float, handbrake: float
 	# in a slide the front wheels want to point where the car is going, so it helps to steer against it
 	motor.center = clampf(atan2(slide, speed) / MAX_STEER, -0.5, 0.5) if speed > 3.0 else 0.0
 
-	if on_road:  # the engine, faster with more revs and stronger with more throttle
-		var revs := clampf(speed / TOP_SPEEDS[_gear], 0.0, 1.0) if _gear != 0 else throttle
-		motor.vibration = lerpf(0.04, 0.12, throttle)
-		motor.vibration_hz = lerpf(20.0, 70.0, revs)
-	else:  # bumps in the grass
-		motor.vibration = 0.4 * fast
-		motor.vibration_hz = lerpf(10.0, 25.0, fast)
+	# the engine, faster with more revs and stronger with more throttle
+	var revs := clampf(speed / TOP_SPEEDS[_gear], 0.0, 1.0) if _gear != 0 else throttle
+	motor.vibration = lerpf(0.04, 0.12, throttle)
+	motor.vibration_hz = lerpf(12.0, 32.0, revs)
+	# on top of that: bumps in the grass, or the tires in a slide
+	if on_road:
+		motor.vibration2 = clampf(absf(slide) / 10.0, 0.0, 0.3)
+		motor.vibration2_hz = 40.0
+	else:
+		motor.vibration2 = 0.4 * fast
+		motor.vibration2_hz = lerpf(10.0, 25.0, fast)
 
 
 func _read_gear_keys() -> void:

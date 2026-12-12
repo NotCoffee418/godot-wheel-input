@@ -99,9 +99,11 @@ Everything is off until your game sets it. The addon gives you the effects, what
 | `friction` | 0 .. 1, the same resistance at any speed |
 | `damping` | 0 .. 1, more resistance when turning faster |
 | `centering` | 0 .. 1, pull towards `center` |
+| `centering_stiffness` | 0 .. 4, how much harder `centering` pulls close to its center |
 | `center` | -1 .. 1, where `centering` pulls to. 0 is the middle |
 | `vibration` | 0 .. 1, how hard the wheel vibrates |
 | `vibration_hz` | 10 .. 100, how many times per second |
+| `vibration2`, `vibration2_hz` | a second vibration at the same time, like a skid or kerb on top of the engine |
 | `max_strength` | 0 .. 1, the most force everything together may use. Starts at the project setting |
 | `turn_to(target, seconds)` | turns the wheel to -1 .. 1, then lets go. Returns false if it can't start |
 | `turn_finished(arrived)` | signal, `arrived` is false if the turn was cancelled |
@@ -114,14 +116,16 @@ Everything is off until your game sets it. The addon gives you the effects, what
 
 The effects stay on until you change them. They are off during a `turn_to()`. Together they never use more than
 `max_strength`: when they ask for more, they are all scaled down.
+`centering` by itself is weak close to its center. `centering_stiffness` fixes that, but use some `damping` with it,
+otherwise the wheel can wobble.
 Without a wheel or on another system than Windows, all of this does nothing, so you don't have to check for it.
 
 For example an engine you can feel, and a wheel that pulls against a slide:
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
-	WheelInput.motor.vibration = lerpf(0.04, 0.12, throttle)
-	WheelInput.motor.vibration_hz = lerpf(20.0, 70.0, rpm / max_rpm)
+	WheelInput.motor.vibration = lerpf(0.03, 0.12, engine_load)
+	WheelInput.motor.vibration_hz = lerpf(12.0, 32.0, rpm / max_rpm)  # 70 feels like an electric toothbrush
 	WheelInput.motor.centering = 0.5
 	WheelInput.motor.center = slide_angle / max_steer_angle
 ```

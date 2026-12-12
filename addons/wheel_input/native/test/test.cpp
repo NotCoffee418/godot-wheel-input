@@ -16,7 +16,7 @@ struct Sim {
 	std::atomic<bool> focused{ true }, taken{ false }, known{ true }, freeze_renew{ false };
 	std::atomic<int> takes{ 0 }, drops{ 0 }, closes{ 0 };
 	std::atomic<bool> active{ false };
-	std::atomic<long> max_total{ 0 }, total{ 0 }, center{ 0 }, vibration{ 0 }, vibration_hz{ 0 }, max_vibration_step{ 0 };
+	std::atomic<long> max_total{ 0 }, total{ 0 }, center{ 0 }, vibration{ 0 }, vibration_hz{ 0 }, vibration2{ 0 }, vibration2_hz{ 0 }, max_vibration_step{ 0 };
 	std::atomic<float> max_center_step{ 0.0f }, max_total_step{ 0.0f };
 	std::atomic<float> motor_force{ 0.0f }; // what the motor really does
 };
@@ -25,7 +25,7 @@ class SimBackend : public Backend {
 	Sim &s;
 	Output out;
 	float vel = 0.0f;
-	double wave = 0.0;
+	double waves[VIBRATIONS] = {};
 	bool ours = false;
 	Clock::time_point last = Clock::now(), renewed = Clock::now();
 
@@ -44,8 +44,11 @@ public:
 			const float h = dt / 20.0f, p = s.pos;
 			const float spring = -std::min(std::max((p - playing.center / 10000.0f) * playing.spring_slope / 10000.0f, -playing.spring_max / 10000.0f), playing.spring_max / 10000.0f);
 			const float damp = -std::min(std::max(vel * playing.damper / 10000.0f, -playing.damper / 10000.0f), playing.damper / 10000.0f);
-			wave += h * playing.vibration_hz;
-			const float shake = playing.vibration / 10000.0f * float(std::sin(wave * 6.283185307));
+			float shake = 0.0f;
+			for (int w = 0; w < VIBRATIONS; w++) {
+				waves[w] += h * playing.vibration_hz[w];
+				shake += playing.vibration[w] / 10000.0f * float(std::sin(waves[w] * 6.283185307));
+			}
 			const float drive = spring + damp + shake + s.hands;
 			s.motor_force = spring + damp + shake;
 			const float grip = 0.04f + playing.friction / 10000.0f; // own friction + the effect
@@ -72,12 +75,12 @@ public:
 		s.max_total = std::max(s.max_total.load(), o.total());
 		s.max_total_step = std::max(s.max_total_step.load(), float(o.total() - out.total()));
 		if (out.spring_max > 0) { s.max_center_step = std::max(s.max_center_step.load(), std::fabs(float(o.center - out.center)) / 10000.0f); }
-		s.max_vibration_step = std::max(s.max_vibration_step.load(), o.vibration - out.vibration);
-		out = o; s.total = o.total(); s.center = o.center; s.vibration = o.vibration; s.vibration_hz = o.vibration_hz;
+		s.max_vibration_step = std::max(s.max_vibration_step.load(), o.vibration[0] - out.vibration[0]);
+		out = o; s.total = o.total(); s.center = o.center; s.vibration = o.vibration[0]; s.vibration_hz = o.vibration_hz[0]; s.vibration2 = o.vibration[1]; s.vibration2_hz = o.vibration_hz[1];
 		if (p_renew && !s.freeze_renew) { renewed = Clock::now(); }
 		return true;
 	}
-	void drop(bool) override { s.drops++; ours = s.active = false; out = Output(); s.total = s.vibration = 0; }
+	void drop(bool) override { s.drops++; ours = s.active = false; out = Output(); s.total = s.vibration = s.vibration2 = 0; }
 };
 
 static int checks = 0, fails = 0;
@@ -146,7 +149,7 @@ int main() {
 	}
 	{ // vibration
 		Sim s; Motor m; m.open(std::make_unique<SimBackend>(s)); s.pos = 0.2f;
-		const auto shake = [](float vibration, float hz, float strength) { Command c; c.vibration = vibration; c.vibration_hz = hz; c.strength = strength; return c; };
+		const auto shake = [](float vibration, float hz, float strength) { Command c; c.vibration[0] = vibration; c.vibration_hz[0] = hz; c.strength = strength; return c; };
 		wait(0.8f, [&] { m.feed(want(0.1f, 1.0f)); }); ok(s.active && s.vibration == 0 && s.vibration_hz == 0, "no vibration unless asked", s.vibration);
 		Command both = shake(1.0f, 30.0f, 1.0f); both.friction = 0.1f;
 		wait(0.4f, [&] { m.feed(both); }); ok(s.vibration > 8900 && s.total <= 10000, "vibration and friction share the strength", s.vibration);
@@ -160,6 +163,14 @@ int main() {
 		wait(0.3f, [&] { m.feed(shake(0.5f, 30.0f, 0.3f)); }); ok(s.active && s.vibration == 1500, "vibration on its own", s.vibration);
 		wait(0.35f); ok(!s.active && s.vibration == 0, "frozen game stops the vibration", m.get_state());
 	}
+	{ // two vibrations at the same time
+		Sim s; Motor m; m.open(std::make_unique<SimBackend>(s));
+		Command c; c.vibration[0] = 0.2f; c.vibration_hz[0] = 20.0f; c.vibration[1] = 0.4f; c.vibration_hz[1] = 45.0f; c.strength = 0.5f;
+		wait(0.8f, [&] { m.feed(c); });
+		ok(s.vibration == 1000 && s.vibration_hz == 20 && s.vibration2 == 2000 && s.vibration2_hz == 45, "two separate vibrations", s.vibration2);
+		c.vibration[0] = 0.0f; wait(0.1f, [&] { m.feed(c); }); ok(s.vibration == 0 && s.vibration2 == 2000, "one stops, the other goes on", s.vibration2);
+		c.vibration[0] = c.vibration[1] = 1.0f; wait(0.3f, [&] { m.feed(c); }); ok(s.vibration == 2500 && s.vibration2 == 2500, "two vibrations share the strength", s.total);
+	}
 	{ // pulling to another place than the middle, like WheelInput.motor.center does
 		Sim s; Motor m; m.open(std::make_unique<SimBackend>(s)); s.pos = 0.0f;
 		Command c; c.center = 0.4f; c.spring = 1.0f; c.damper = 0.5f; c.strength = 0.5f;
@@ -167,9 +178,24 @@ int main() {
 		wait(3.0f, [&] { m.feed(c); }); ok(s.pos > 0.2f && s.pos < 0.45f, "pulls to the new center", s.pos); printf("  pulled to 0.4: %.3f\n", s.pos.load());
 		const float there = s.pos; s.hands = -0.45f; wait(1.0f, [&] { m.feed(c); }); ok(s.pos < there - 0.1f, "hands win from the center", s.pos);
 	}
+	{ // centering so close to the middle that its pull is less than the wheel's own friction, without and with
+	  // WheelInput.motor.centering_stiffness
+		float ends[2] = {}, forces[2] = {};
+		for (int i = 0; i < 2; i++) {
+			Sim s; Motor m; m.open(std::make_unique<SimBackend>(s)); s.pos = 0.035f;
+			Command c; c.spring = 1.0f; c.damper = 0.2f; c.stiffness = i * 4.0f; c.strength = 0.3f;
+			wait(0.05f, [&] { m.feed(c); });
+			wait(2.5f, [&] { m.feed(c); if (s.pos > 0.02f) { forces[i] = std::max(forces[i], -s.motor_force.load()); } });
+			ends[i] = s.pos; ok(s.max_total <= 3000, "stiffness stays within the strength", s.max_total);
+			const float before = s.pos; s.hands = 0.45f; wait(0.5f, [&] { m.feed(c); }); ok(s.pos > before + 0.1f, "hands win from a stiff center", s.pos);
+		}
+		printf("  centering from 0.035 ends at %.3f, with stiffness at %.3f. strongest pull %.3f and %.3f\n", ends[0], ends[1], forces[0], forces[1]);
+		ok(std::fabs(ends[1]) < 0.02f && std::fabs(ends[1]) < std::fabs(ends[0]), "stiffness gets closer to the middle", ends[1]);
+		ok(forces[1] > forces[0] * 1.5f, "stiffness pulls harder near the middle", forces[1]);
+	}
 	{ // everything at once, and nonsense numbers
 		Sim s; Motor m; m.open(std::make_unique<SimBackend>(s));
-		Command c; c.spring = c.damper = c.friction = c.vibration = 50.0f; c.vibration_hz = 30.0f; c.stiffness = 1000.0f; c.center = -70.0f; c.strength = 0.4f;
+		Command c; c.spring = c.damper = c.friction = c.vibration[0] = c.vibration[1] = 50.0f; c.vibration_hz[0] = c.vibration_hz[1] = 30.0f; c.stiffness = 1000.0f; c.center = -70.0f; c.strength = 0.4f;
 		wait(0.8f, [&] { m.feed(c); }); ok(s.max_total <= 4000 && s.max_total > 3900, "all effects share the strength", s.max_total);
 		c.strength = 99.0f; wait(0.3f, [&] { m.feed(c); }); ok(s.max_total <= 10000, "never more than the wheel's maximum", s.max_total);
 		Command n; n.center = n.spring = n.damper = n.friction = n.stiffness = nan; n.strength = 1.0f;

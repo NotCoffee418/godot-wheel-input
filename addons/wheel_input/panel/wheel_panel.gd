@@ -75,10 +75,14 @@ func _build_motor(box: VBoxContainer) -> void:
 	_add_slider(box, "friction", "Friction", 0.0, 1.0)
 	_add_slider(box, "damping", "Damping (more when fast)", 0.0, 1.0)
 	_add_slider(box, "centering", "Centering", 0.0, 1.0)
+	_add_slider(box, "centering_stiffness", "Centering stiffness", 0.0, 4.0)
 	_add_slider(box, "center", "Center to (left .. right)", -0.9, 0.9)
 	_add_slider(box, "vibration", "Vibration", 0.0, 1.0)
 	_add_slider(box, "vibration_hz", "Vibrations per second", 10.0, 100.0)
 	_sliders["vibration_hz"].value = 30.0
+	_add_slider(box, "vibration2", "Vibration 2", 0.0, 1.0)
+	_add_slider(box, "vibration2_hz", "Vibrations 2 per second", 10.0, 100.0)
+	_sliders["vibration2_hz"].value = 30.0
 	box.add_child(HSeparator.new())
 	_add_slider(box, "target", "Turn to (left .. right)", -0.9, 0.9)
 	_add_slider(box, "seconds", "Seconds", 0.5, 5.0)
@@ -110,9 +114,12 @@ func _process(_delta: float) -> void:
 		motor.friction = _sliders["friction"].value
 		motor.damping = _sliders["damping"].value
 		motor.centering = _sliders["centering"].value
+		motor.centering_stiffness = _sliders["centering_stiffness"].value
 		motor.center = _sliders["center"].value
 		motor.vibration = _sliders["vibration"].value
 		motor.vibration_hz = _sliders["vibration_hz"].value
+		motor.vibration2 = _sliders["vibration2"].value
+		motor.vibration2_hz = _sliders["vibration2_hz"].value
 
 
 func _is_stop_key(event: InputEvent) -> bool:
@@ -150,7 +157,7 @@ func _on_turn_finished(arrived: bool) -> void:
 func _add_column(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2)
 	parent.add_child(box)
 	_add_label(box, title).add_theme_font_size_override("font_size", 26)
 	return box

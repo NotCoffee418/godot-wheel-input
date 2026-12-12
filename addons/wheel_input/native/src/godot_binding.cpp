@@ -15,7 +15,7 @@ constexpr GDExtensionVariantType NOTHING = GDEXTENSION_VARIANT_TYPE_NIL;
 constexpr GDExtensionVariantType BOOL = GDEXTENSION_VARIANT_TYPE_BOOL;
 constexpr GDExtensionVariantType INT = GDEXTENSION_VARIANT_TYPE_INT;
 constexpr GDExtensionVariantType FLOAT = GDEXTENSION_VARIANT_TYPE_FLOAT;
-constexpr int MAX_ARGUMENTS = 8;
+constexpr int MAX_ARGUMENTS = 10;
 
 union Value {
 	int64_t i;
@@ -37,7 +37,7 @@ const Method METHODS[] = {
 		motor.open(wheel::make_directinput_backend(uint16_t(args[0].i), uint16_t(args[1].i), reinterpret_cast<void *>(args[2].i)));
 	} },
 	{ "close", NOTHING, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &) { motor.close(); } },
-	{ "feed", NOTHING, FLOAT, 8, { "center", "spring", "damper", "friction", "stiffness", "strength", "vibration", "vibration_hz" }, [](wheel::Motor &motor, const Value *args, Value &) {
+	{ "feed", NOTHING, FLOAT, 10, { "center", "spring", "damper", "friction", "stiffness", "strength", "vibration", "vibration_hz", "vibration2", "vibration2_hz" }, [](wheel::Motor &motor, const Value *args, Value &) {
 		wheel::Command c;
 		c.center = float(args[0].f);
 		c.spring = float(args[1].f);
@@ -45,8 +45,10 @@ const Method METHODS[] = {
 		c.friction = float(args[3].f);
 		c.stiffness = float(args[4].f);
 		c.strength = float(args[5].f);
-		c.vibration = float(args[6].f);
-		c.vibration_hz = float(args[7].f);
+		for (int i = 0; i < wheel::VIBRATIONS; i++) {
+			c.vibration[i] = float(args[6 + i * 2].f);
+			c.vibration_hz[i] = float(args[7 + i * 2].f);
+		}
 		motor.feed(c);
 	} },
 	{ "let_go", NOTHING, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &) { motor.let_go(); } },
@@ -145,7 +147,8 @@ void initialize(void *, GDExtensionInitializationLevel p_level) {
 	String empty("");
 
 	GDExtensionClassCreationInfo4 info = {};
-	info.is_exposed = true;
+	// Only wheel_motor.gd uses this class. Exposed, it also crashes Godot 4.8 when closing after the first import.
+	info.is_exposed = false;
 	info.create_instance_func = create_instance;
 	info.free_instance_func = free_instance;
 	register_class(library, &class_name.data, &parent.data, &info);

@@ -1,9 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <thread>
 
 // Controls the motor of a force feedback wheel, on its own thread. Does not depend on Godot.
@@ -30,6 +32,8 @@ enum State {
 	STATE_ERROR,
 };
 
+constexpr int VIBRATIONS = 2; // that can be felt at the same time
+
 // What the game asks for. Everything is 0 .. 1 unless noted.
 struct Command {
 	float center = 0.0f; // of the spring, -1 .. 1
@@ -38,8 +42,8 @@ struct Command {
 	float friction = 0.0f;
 	float stiffness = 0.0f; // 0 .. 4, how much harder the spring pulls near its center
 	float strength = 0.0f; // the most force all effects together may use
-	float vibration = 0.0f;
-	float vibration_hz = 0.0f; // MIN_VIBRATION_HZ .. MAX_VIBRATION_HZ
+	float vibration[VIBRATIONS] = {};
+	float vibration_hz[VIBRATIONS] = {}; // MIN_VIBRATION_HZ .. MAX_VIBRATION_HZ
 };
 
 // What goes to the wheel, in DirectInput units: -10000 .. 10000.
@@ -49,13 +53,13 @@ struct Output {
 	long spring_max = 0;
 	long damper = 0;
 	long friction = 0;
-	long vibration = 0;
-	long vibration_hz = 0; // in Hz, 0 while there is no vibration
+	long vibration[VIBRATIONS] = {};
+	long vibration_hz[VIBRATIONS] = {}; // in Hz, 0 while there is no vibration
 	bool operator==(const Output &o) const {
 		return center == o.center && spring_slope == o.spring_slope && spring_max == o.spring_max && damper == o.damper && friction == o.friction &&
-				vibration == o.vibration && vibration_hz == o.vibration_hz;
+				std::equal(vibration, vibration + VIBRATIONS, o.vibration) && std::equal(vibration_hz, vibration_hz + VIBRATIONS, o.vibration_hz);
 	}
-	long total() const { return spring_max + damper + friction + vibration; }
+	long total() const { return std::accumulate(vibration, vibration + VIBRATIONS, spring_max + damper + friction); }
 };
 
 // The wheel itself. Everything except the constructor and destructor is called from the motor thread.

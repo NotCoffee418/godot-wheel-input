@@ -39,6 +39,11 @@ var damping := 0.0:
 var centering := 0.0:
 	set(value):
 		centering = clampf(value, 0.0, 1.0)
+## How much harder centering pulls close to its center, where it is weak by itself, 0 .. 4.
+## Use some damping with it, otherwise the wheel can wobble around the center.
+var centering_stiffness := 0.0:
+	set(value):
+		centering_stiffness = clampf(value, 0.0, 4.0)
 ## Where centering pulls to, -1 full left .. 1 full right. 0 is the middle.
 var center := 0.0:
 	set(value):
@@ -51,6 +56,13 @@ var vibration := 0.0:
 var vibration_hz := 30.0:
 	set(value):
 		vibration_hz = clampf(value, 10.0, 100.0)
+## A second vibration at the same time, so a skid or kerb can be felt on top of the engine.
+var vibration2 := 0.0:
+	set(value):
+		vibration2 = clampf(value, 0.0, 1.0)
+var vibration2_hz := 30.0:
+	set(value):
+		vibration2_hz = clampf(value, 10.0, 100.0)
 ## The most force everything together may use, 0 .. 1 of what the wheel can do.
 var max_strength := 0.3:
 	set(value):
@@ -129,6 +141,7 @@ func stop() -> void:
 	centering = 0.0
 	center = 0.0
 	vibration = 0.0
+	vibration2 = 0.0
 	_let_go()
 
 
@@ -153,7 +166,7 @@ func use_wheel(device: int, inverted: bool) -> void:
 # after updating a clone of the repo, the library can still be the old one
 func _library_fits() -> bool:
 	return ClassDB.class_exists(&"WheelMotorDriver") and \
-			ClassDB.class_get_method_argument_count(&"WheelMotorDriver", &"feed") == 8
+			ClassDB.class_get_method_argument_count(&"WheelMotorDriver", &"feed") == 10
 
 
 func _state() -> int:
@@ -196,14 +209,15 @@ func _process(delta: float) -> void:
 		_update_turn(delta)
 	if _turning:
 		# a bit of damping against overshoot, and no friction to fight against
-		_feed(_turn_center(), 1.0, 0.2, 0.0, 4.0, 0.0)
+		_feed(_turn_center(), 1.0, 0.2, 0.0, 4.0, 0.0, 0.0)
 	else:
-		_feed(center, centering, damping, friction, 0.0, vibration)
+		_feed(center, centering, damping, friction, centering_stiffness, vibration, vibration2)
 
 
-func _feed(target: float, spring: float, damper: float, rub: float, stiffness: float, shake: float) -> void:
+func _feed(target: float, spring: float, damper: float, rub: float, stiffness: float, shake: float,
+		shake2: float) -> void:
 	_driver.call(&"feed", -target if _inverted else target, spring, damper, rub, stiffness, max_strength,
-			shake, vibration_hz)
+			shake, vibration_hz, shake2, vibration2_hz)
 
 
 func _turn_center() -> float:

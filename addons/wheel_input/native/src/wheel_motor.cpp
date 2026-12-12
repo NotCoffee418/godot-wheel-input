@@ -42,8 +42,10 @@ void Motor::feed(const Command &p_command) {
 	command.friction = limit(p_command.friction, 0.0f, 1.0f);
 	command.stiffness = limit(p_command.stiffness, 0.0f, 4.0f);
 	command.strength = limit(p_command.strength, 0.0f, 1.0f);
-	command.vibration = std::isfinite(p_command.vibration_hz) ? limit(p_command.vibration, 0.0f, 1.0f) : 0.0f;
-	command.vibration_hz = limit(p_command.vibration_hz, MIN_VIBRATION_HZ, MAX_VIBRATION_HZ);
+	for (int i = 0; i < VIBRATIONS; i++) {
+		command.vibration[i] = std::isfinite(p_command.vibration_hz[i]) ? limit(p_command.vibration[i], 0.0f, 1.0f) : 0.0f;
+		command.vibration_hz[i] = limit(p_command.vibration_hz[i], MIN_VIBRATION_HZ, MAX_VIBRATION_HZ);
+	}
 	last_feed = now_ms();
 }
 
@@ -55,7 +57,7 @@ void Motor::let_go() {
 
 Output Motor::mix(const Command &p_command, float p_center, float p_position, float p_fade) {
 	// shared out, so all effects at their maximum together are still within the strength
-	const float total = p_command.spring + p_command.damper + p_command.friction + p_command.vibration;
+	const float total = std::accumulate(p_command.vibration, p_command.vibration + VIBRATIONS, p_command.spring + p_command.damper + p_command.friction);
 	const float scale = 10000.0f * p_command.strength * p_fade / std::max(total, 1.0f);
 	// a spring is weak close to its center, so aim a little further than where the wheel should end up
 	const float lead = limit(p_command.stiffness * (p_center - p_position), -MAX_LEAD, MAX_LEAD);
@@ -64,8 +66,10 @@ Output Motor::mix(const Command &p_command, float p_center, float p_position, fl
 	o.damper = long(p_command.damper * scale);
 	o.spring_max = long(p_command.spring * scale);
 	o.spring_slope = o.spring_max > 0 ? long(10000.0f * p_fade) : 0;
-	o.vibration = long(p_command.vibration * scale);
-	o.vibration_hz = o.vibration > 0 ? std::lround(p_command.vibration_hz) : 0;
+	for (int i = 0; i < VIBRATIONS; i++) {
+		o.vibration[i] = long(p_command.vibration[i] * scale);
+		o.vibration_hz[i] = o.vibration[i] > 0 ? std::lround(p_command.vibration_hz[i]) : 0;
+	}
 	o.center = std::lround(limit(p_center + lead, -1.0f, 1.0f) * 1000.0f) * 10;
 	return o;
 }
@@ -84,7 +88,7 @@ void Motor::control() {
 	bool ours = false;
 	float fade = 0.0f;
 	float center = 0.0f;
-	float vibration = 0.0f;
+	float vibration[VIBRATIONS] = {};
 	Output sent;
 	int64_t last = now_ms();
 	int64_t last_renew = 0, last_check = 0, last_wanted = 0, next_try = 0;
@@ -121,7 +125,8 @@ void Motor::control() {
 		if (!known) {
 			c.spring = 0.0f; // never pull without knowing where the wheel is
 		}
-		if (c.strength > 0.0f && (c.spring > 0.0f || c.damper > 0.0f || c.friction > 0.0f || c.vibration > 0.0f)) {
+		const bool vibrating = std::any_of(c.vibration, c.vibration + VIBRATIONS, [](float v) { return v > 0.0f; });
+		if (c.strength > 0.0f && (c.spring > 0.0f || c.damper > 0.0f || c.friction > 0.0f || vibrating)) {
 			last_wanted = now;
 		}
 
@@ -160,7 +165,7 @@ void Motor::control() {
 			ours = true;
 			fade = 0.0f;
 			center = pos; // start where the wheel is, so the spring never jumps
-			vibration = 0.0f;
+			std::fill(vibration, vibration + VIBRATIONS, 0.0f);
 			sent = Output();
 			last_renew = 0;
 		}
@@ -171,8 +176,10 @@ void Motor::control() {
 		} else {
 			center = pos;
 		}
-		vibration = std::min(c.vibration, vibration + dt / VIBRATION_RISE_SECONDS);
-		c.vibration = vibration;
+		for (int i = 0; i < VIBRATIONS; i++) {
+			vibration[i] = std::min(c.vibration[i], vibration[i] + dt / VIBRATION_RISE_SECONDS);
+			c.vibration[i] = vibration[i];
+		}
 		const Output out = mix(c, center, pos, fade);
 		const bool renew = now - last_renew >= RENEW_MS;
 		if (renew || !(out == sent)) {

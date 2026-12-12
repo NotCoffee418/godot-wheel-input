@@ -16,7 +16,7 @@
 namespace wheel {
 
 class DirectInputBackend : public Backend {
-	enum { SPRING, DAMPER, FRICTION, VIBRATION, EFFECT_COUNT };
+	enum { SPRING, DAMPER, FRICTION, VIBRATION, EFFECT_COUNT = VIBRATION + VIBRATIONS };
 	using Clock = std::chrono::steady_clock;
 
 	const DWORD product; // product id in the high half, vendor id in the low half
@@ -33,11 +33,13 @@ class DirectInputBackend : public Backend {
 	LONG first_x = 0;
 	bool position_known = false;
 
-	bool can_vibrate = true;
-	long playing_hz = 0; // of the vibration, 0 = not playing
-	double phase = 0.0; // where the wave was at phase_time, 0 .. 1
-	Clock::time_point phase_time = Clock::now();
-	DWORD start_phase = 0; // where it was last started, in 1/100 degrees
+	struct Wave {
+		bool works = true;
+		long hz = 0; // 0 = not playing
+		double phase = 0.0; // where the wave was at phase_time, 0 .. 1
+		Clock::time_point phase_time = Clock::now();
+		DWORD start_phase = 0; // where it was last started, in 1/100 degrees
+	} waves[VIBRATIONS];
 
 	static BOOL CALLBACK on_device(const DIDEVICEINSTANCEW *p_device, void *p_self) {
 		DirectInputBackend *self = static_cast<DirectInputBackend *>(p_self);
@@ -73,16 +75,8 @@ class DirectInputBackend : public Backend {
 		return c;
 	}
 
-	DIPERIODIC wave(const Output &p_output) const {
-		DIPERIODIC w = {};
-		w.dwMagnitude = DWORD(p_output.vibration);
-		w.dwPhase = start_phase;
-		w.dwPeriod = DWORD(1000000 / p_output.vibration_hz);
-		return w;
-	}
-
 	bool create_effect(int p_effect, void *p_numbers, DWORD p_size) {
-		static const GUID *const types[EFFECT_COUNT] = { &GUID_Spring, &GUID_Damper, &GUID_Friction, &GUID_Sine };
+		static const GUID *const types[] = { &GUID_Spring, &GUID_Damper, &GUID_Friction, &GUID_Sine };
 		DWORD axis = DIJOFS_X;
 		LONG direction = 0;
 		DIEFFECT e = {};
@@ -96,7 +90,7 @@ class DirectInputBackend : public Backend {
 		e.rglDirection = &direction;
 		e.cbTypeSpecificParams = p_size;
 		e.lpvTypeSpecificParams = p_numbers;
-		if (FAILED(motor->CreateEffect(*types[p_effect], &e, &effects[p_effect], nullptr))) {
+		if (FAILED(motor->CreateEffect(*types[std::min<int>(p_effect, VIBRATION)], &e, &effects[p_effect], nullptr))) {
 			effects[p_effect] = nullptr;
 			return false;
 		}
@@ -113,42 +107,46 @@ class DirectInputBackend : public Backend {
 		return true;
 	}
 
-	bool change_effect(int p_effect, void *p_numbers, DWORD p_size) {
+	bool change_effect(int p_effect, void *p_numbers, DWORD p_size, DWORD p_flags = 0) {
 		DIEFFECT e = {};
 		e.dwSize = sizeof(e);
 		e.cbTypeSpecificParams = p_size;
 		e.lpvTypeSpecificParams = p_numbers;
-		return SUCCEEDED(effects[p_effect]->SetParameters(&e, DIEP_TYPESPECIFICPARAMS));
+		return SUCCEEDED(effects[p_effect]->SetParameters(&e, DIEP_TYPESPECIFICPARAMS | p_flags));
 	}
 
 	// Only made when a game asks for it. A wheel that can't vibrate still does everything else.
-	void vibrate(const Output &p_output, bool p_renew) {
+	void vibrate(int p_index, long p_force, long p_hz, bool p_renew) {
+		Wave &wave = waves[p_index];
+		const int effect = VIBRATION + p_index;
 		const Clock::time_point now = Clock::now();
-		phase = std::fmod(phase + std::chrono::duration<double>(now - phase_time).count() * playing_hz, 1.0);
-		phase_time = now;
-		if (p_output.vibration == 0) {
-			if (playing_hz != 0) {
-				effects[VIBRATION]->Stop();
-				playing_hz = 0;
+		wave.phase = std::fmod(wave.phase + std::chrono::duration<double>(now - wave.phase_time).count() * wave.hz, 1.0);
+		wave.phase_time = now;
+		if (p_force == 0) {
+			if (wave.hz != 0) {
+				effects[effect]->Stop();
+				wave.hz = 0;
 			}
 			return;
 		}
-		if (!can_vibrate) {
+		if (!wave.works) {
 			return;
 		}
-		const bool start = p_renew || p_output.vibration_hz != playing_hz;
-		if (start) {
-			start_phase = DWORD(phase * 36000.0) % 36000; // continue the wave, otherwise every restart gives a tick
+		DIPERIODIC w = {};
+		w.dwMagnitude = DWORD(p_force);
+		w.dwPhase = wave.start_phase;
+		w.dwPeriod = DWORD(1000000 / p_hz);
+		// change it while it plays if the wheel can do that, because a restart can be felt
+		if (!p_renew && wave.hz != 0 && change_effect(effect, &w, sizeof(w), DIEP_NORESTART)) {
+			wave.hz = p_hz;
+			return;
 		}
-		DIPERIODIC w = wave(p_output);
-		can_vibrate = effects[VIBRATION] ? change_effect(VIBRATION, &w, sizeof(w)) : create_effect(VIBRATION, &w, sizeof(w));
-		if (can_vibrate && start) {
-			can_vibrate = SUCCEEDED(effects[VIBRATION]->Start(1, 0));
-			playing_hz = p_output.vibration_hz;
-		}
-		if (!can_vibrate) {
-			release_effect(VIBRATION);
-			playing_hz = 0;
+		w.dwPhase = wave.start_phase = DWORD(wave.phase * 36000.0) % 36000; // go on where the wave was
+		wave.works = (effects[effect] ? change_effect(effect, &w, sizeof(w)) : create_effect(effect, &w, sizeof(w))) &&
+				SUCCEEDED(effects[effect]->Start(1, 0));
+		wave.hz = p_hz;
+		if (!wave.works) {
+			release_effect(effect);
 		}
 	}
 
@@ -156,6 +154,9 @@ class DirectInputBackend : public Backend {
 		if (effects[p_effect]) {
 			effects[p_effect]->Release(); // this also stops it
 			effects[p_effect] = nullptr;
+		}
+		if (p_effect >= VIBRATION) {
+			waves[p_effect - VIBRATION].hz = 0;
 		}
 	}
 
@@ -270,7 +271,9 @@ public:
 	}
 
 	bool take() override {
-		can_vibrate = true; // try again, it may have failed because the motor was lost
+		for (Wave &wave : waves) {
+			wave.works = true; // try again, it may have failed because the motor was lost
+		}
 		set_auto_center(false); // otherwise the wheel adds its own spring
 		if (SUCCEEDED(motor->Acquire()) && still_ours() && create_effects()) {
 			return true;
@@ -296,12 +299,16 @@ public:
 				return false;
 			}
 		}
-		vibrate(p_output, p_renew);
+		for (int i = 0; i < VIBRATIONS; i++) {
+			vibrate(i, p_output.vibration[i], p_output.vibration_hz[i], p_renew);
+		}
 		return true;
 	}
 
 	void drop(bool p_lost) override {
-		playing_hz = 0;
+		for (Wave &wave : waves) {
+			wave.hz = 0;
+		}
 		for (IDirectInputEffect *effect : effects) {
 			if (effect) {
 				effect->Stop();
