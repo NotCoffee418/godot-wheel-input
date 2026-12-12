@@ -1,0 +1,186 @@
+# Wheel Input
+
+Godot 4 addon that turns a steering wheel, pedals, H-pattern shifter and handbrake into normal input actions,
+and controls the wheel's motor (force feedback).
+
+Works out of the box with the Thrustmaster T300, the Thrustmaster H-pattern shifter and the TSS Handbrake.
+Other hardware needs a [mapping file](#other-hardware).
+
+| | Windows | Linux, Mac |
+|---|---|---|
+| Wheel, pedals, shifter, handbrake | yes | untested, probably needs its own mapping files |
+| Force feedback | yes, 64-bit | no |
+
+Made and tested with Godot 4.8. Needs at least 4.4.
+
+## Install
+
+1. Download the [ZIP of this repo](https://github.com/NotCoffee418/godot-wheel-input/archive/refs/heads/main.zip).
+2. Copy its `addons` folder into your project folder. If your project already has an `addons` folder, merge them.
+
+The files have to end up in `addons/wheel_input` in your project, the addon doesn't work from another folder.
+
+Then in Godot:
+
+1. Project > Reload Current Project.
+2. Turn on **Wheel Input** in Project Settings > Plugins. This adds the `WheelInput` autoload and the input actions.
+3. Open `addons/wheel_input/panel/wheel_panel.tscn` and press F6. This test panel shows if everything is read correctly,
+   and can try out the motor.
+
+There is nothing to build, the library for the motor is included.
+
+## Demo
+
+A small car to drive around with, using the pedals, gears, handbrake and force feedback. It also works with a keyboard.
+
+Clone [this repo](https://github.com/NotCoffee418/godot-wheel-input), open it in Godot and press F5. P opens the test panel. The
+code in `demo/demo.gd` is a short example of how to use the addon in a game. The ZIP from [Install](#install) has only
+the addon.
+
+## Reading the inputs
+
+Use the input actions like any other action:
+
+```gdscript
+func _physics_process(_delta: float) -> void:
+	var steer := Input.get_axis("steer_left", "steer_right")     # -1 full left .. 1 full right
+	var throttle := Input.get_action_strength("throttle")        # 0 released .. 1 floored
+	var brake := Input.get_action_strength("brake")
+	if Input.is_action_just_pressed("handbrake_up"):
+		print("lever pushed up")
+```
+
+| Action | Value |
+|---|---|
+| `steer_left`, `steer_right` | 0 .. 1 |
+| `throttle`, `brake`, `clutch`, `handbrake` | 0 .. 1 |
+| `handbrake_up` | pressed while the lever is pushed up |
+| `gear_1` .. `gear_7`, `gear_reverse` | pressed while in that gear |
+
+Add keys or gamepad buttons to these actions in Project Settings > Input Map, then the game works without a wheel too.
+They are real input events, so `event.is_action_pressed("gear_1")` in `_input(event)` also works.
+
+For gears, the signal is usually easier:
+
+```gdscript
+func _ready() -> void:
+	WheelInput.gear_changed.connect(_on_gear_changed)
+
+func _on_gear_changed(gear: int) -> void:
+	print(gear)  # -1 reverse, 0 neutral, 1 .. 7
+```
+
+The shifter is in neutral for a moment on every shift, so the signal also fires with 0 in between.
+
+These read only the hardware and ignore keys and gamepads:
+
+| `WheelInput.` | |
+|---|---|
+| `steer()` | -1 .. 1 |
+| `throttle()`, `brake()`, `clutch()`, `handbrake()` | 0 .. 1 |
+| `handbrake_up()` | true while the lever is pushed up |
+| `gear()` | -1 reverse, 0 neutral, 1 .. 7 |
+| `gear_text()` | `"R"`, `"N"` or the number, for a dashboard |
+| `wheel_device`, `shifter_device`, `handbrake_device` | Godot's joypad number, -1 = not found |
+
+## Force feedback
+
+```gdscript
+WheelInput.motor.friction = 0.2
+WheelInput.motor.centering = 0.15
+WheelInput.motor.turn_to(0.0, 2.0)
+```
+
+| `WheelInput.motor.` | |
+|---|---|
+| `friction` | 0 .. 1, the same resistance at any speed |
+| `damping` | 0 .. 1, more resistance when turning faster |
+| `centering` | 0 .. 1, pull towards the middle |
+| `max_strength` | 0 .. 1, the most force everything together may use. Starts at the project setting |
+| `turn_to(target, seconds)` | turns the wheel to -1 .. 1, then lets go. Returns false if it can't start |
+| `turn_finished(arrived)` | signal, `arrived` is false if the turn was cancelled |
+| `is_turning()` | true during `turn_to()` |
+| `stop()` | cancels a turn, sets friction, damping and centering to 0, and lets go right away |
+| `available()` | true if there is a wheel with a motor |
+| `status()` | what the motor is doing, as text |
+| `force()` | the most force the motor can give right now |
+| `wheel_position()` | -1 .. 1, read by the motor library instead of Godot |
+
+Friction, damping and centering stay on until you change them. They are off during a `turn_to()`.
+Without a wheel or on another system than Windows, all of this does nothing, so you don't have to check for it.
+
+### Safety
+
+- The wheel is let go when the game is paused, tabbed out, frozen or crashed, and when another program takes the motor.
+  After that friction, damping and centering fade back in, but a turn stays cancelled.
+- Holding the wheel cancels a turn.
+- Force always fades in, the turning speed is limited, and `max_strength` is 0.3 by default.
+- Only resistance and springs are used, never a force that just pushes.
+
+Still: keep thumbs out of the spokes, and try new values in the panel with a low strength first.
+
+## Settings
+
+Project Settings > Wheel Input:
+
+| | |
+|---|---|
+| Wheel / Shifter / Handbrake Mapping | which mapping file to use, empty = no such device |
+| Motor Max Strength | the most force feedback the game may use, 0 = none |
+| Debug Print | prints the device names at launch, and all values 10x a second |
+
+## Other hardware
+
+A mapping file says which axis or button does what.
+
+1. Turn on Debug Print and run the game. It prints a line like `WheelInput: device 1 is "44F B66E"` per device.
+2. Duplicate the closest file from `addons/wheel_input/mappings/` to a folder of your own, outside `addons/wheel_input`.
+3. Select it and change it in the inspector. **Device Name** is a part of the printed name.
+4. Pick it in Project Settings > Wheel Input.
+5. Check it in the panel. If something goes the wrong way, turn on its **Invert** option.
+
+### Remapping in-game
+
+There is no remap menu included, but mappings can be changed while running:
+
+```gdscript
+const SAVED := "user://wheel_mapping.tres"
+
+func _ready() -> void:
+	if FileAccess.file_exists(SAVED):
+		WheelInput.wheel_mapping = load(SAVED)
+
+func set_gas_axis(axis: int) -> void:
+	var mapping: WheelMapping = WheelInput.wheel_mapping.duplicate()
+	mapping.gas_axis = axis
+	WheelInput.wheel_mapping = mapping
+	ResourceSaver.save(mapping, SAVED)
+```
+
+`shifter_mapping` and `handbrake_mapping` work the same way.
+
+## Problems
+
+- **Steering stays 0.00 after launch:** another program already has the wheel, often the open Godot editor.
+  Turn the wheel a bit.
+- **A pedal or the handbrake reads 0 until it's used once:** on purpose, Godot doesn't know its real position before that.
+- **Everything reads 0 while tabbed out:** turn off "Ignore Joypad on Unfocused Application" in Project Settings.
+  The motor always lets go while tabbed out.
+- **The motor is greyed out in the panel:** the text above it says why. "The native library is missing" usually goes away
+  with Project > Reload Current Project.
+- **Another program is using the motor:** close other games that use the wheel. It tries again every second.
+- **Menus react to the wheel and pedals:** Godot's own `ui_*` actions listen to every joypad. Remove the joypad events
+  from them in the Input Map.
+- **TSS Handbrake:** with its switch on handbrake, down is precise and up does nothing. On sequential both are on/off.
+
+## Building the library
+
+Only needed after changing something in `addons/wheel_input/native/src`. Close Godot and run `build.bat` in
+`addons/wheel_input/native`, which needs Visual Studio with C++. It puts the new `wheel_motor.dll` in
+`addons/wheel_input/bin`, commit that too.
+
+`build.bat test` tests the motor code on a simulated wheel. A connected T300 is only read, never moved.
+
+## License
+
+[MIT](LICENSE)

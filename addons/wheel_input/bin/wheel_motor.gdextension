@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "wheel_motor_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+windows.x86_64 = "wheel_motor.dll"

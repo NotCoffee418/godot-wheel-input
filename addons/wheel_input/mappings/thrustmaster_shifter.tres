@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="ShifterMapping" format=3]
+
+[ext_resource type="Script" uid="uid://dipawyskvkxb1" path="res://addons/wheel_input/shifter_mapping.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+device_name = "T500 RS Gear Shift"

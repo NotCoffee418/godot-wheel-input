@@ -1,0 +1,16 @@
+# Godot
+.godot/
+
+# copies of the library that the Godot editor makes while it is open
+~*
+
+# C++ build output, the finished library in bin/ does belong in git
+native/build/
+
+# editors and operating systems
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

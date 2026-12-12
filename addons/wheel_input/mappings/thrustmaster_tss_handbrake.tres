@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="HandbrakeMapping" format=3]
+
+[ext_resource type="Script" uid="uid://gkyliom1p271" path="res://addons/wheel_input/handbrake_mapping.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+device_name = "TSS Handbrake"
