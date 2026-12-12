@@ -38,7 +38,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	WheelInput.motor.stop()  # friction, damping and centering stay on until they are changed
+	WheelInput.motor.stop()  # everything stays on until it is changed
 
 
 func _on_gear_changed(gear: int) -> void:
@@ -76,16 +76,29 @@ func _physics_process(delta: float) -> void:
 		wheel.rotation = steer * MAX_STEER
 
 	if _feedback_on:
-		_update_motor(speed, handbrake, on_road)
+		_update_motor(speed, slide, throttle, handbrake, on_road)
 	_update_info(speed)
 
 
-func _update_motor(speed: float, handbrake: float, on_road: bool) -> void:
+## All of this is the choice of this demo. The addon does nothing with the motor by itself, so another game
+## can use other effects, or none.
+func _update_motor(speed: float, slide: float, throttle: float, handbrake: float, on_road: bool) -> void:
 	# no need to check if there is a wheel, without one this does nothing
+	var motor := WheelInput.motor
 	var fast := minf(absf(speed) / 25.0, 1.0)
-	WheelInput.motor.friction = lerpf(0.3, 0.05, fast)  # heavy when parked
-	WheelInput.motor.centering = fast * lerpf(0.6, 0.1, handbrake)  # goes light in a slide
-	WheelInput.motor.damping = 0.0 if on_road else 0.4  # slow and heavy on grass
+	motor.friction = lerpf(0.3, 0.05, fast)  # heavy when parked
+	motor.damping = 0.1 if on_road else 0.4  # slow and heavy on grass
+	motor.centering = fast * lerpf(0.6, 0.1, handbrake)  # goes light in a slide
+	# in a slide the front wheels want to point where the car is going, so it helps to steer against it
+	motor.center = clampf(atan2(slide, speed) / MAX_STEER, -0.5, 0.5) if speed > 3.0 else 0.0
+
+	if on_road:  # the engine, faster with more revs and stronger with more throttle
+		var revs := clampf(speed / TOP_SPEEDS[_gear], 0.0, 1.0) if _gear != 0 else throttle
+		motor.vibration = lerpf(0.04, 0.12, throttle)
+		motor.vibration_hz = lerpf(20.0, 70.0, revs)
+	else:  # bumps in the grass
+		motor.vibration = 0.4 * fast
+		motor.vibration_hz = lerpf(10.0, 25.0, fast)
 
 
 func _read_gear_keys() -> void:

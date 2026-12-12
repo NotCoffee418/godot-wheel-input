@@ -9,8 +9,8 @@
 // Controls the motor of a force feedback wheel, on its own thread. Does not depend on Godot.
 //
 // Safety, all enforced here so a bug or freeze in the game can't get around it:
-// - Only uses friction, damper and spring effects. All of them give way to the hands on the wheel,
-//   there is no effect that just pushes in one direction.
+// - Only uses friction, damper, spring and vibration effects. The first three give way to the hands on
+//   the wheel, and vibration is too fast to turn it. There is no effect that just pushes in one direction.
 // - All effects together never exceed the given strength.
 // - Lets go when feed() is not called for a moment: the game hangs, loads, or is at a breakpoint.
 // - Lets go when the game is not the active window, or when another program takes the motor.
@@ -38,6 +38,8 @@ struct Command {
 	float friction = 0.0f;
 	float stiffness = 0.0f; // 0 .. 4, how much harder the spring pulls near its center
 	float strength = 0.0f; // the most force all effects together may use
+	float vibration = 0.0f;
+	float vibration_hz = 0.0f; // MIN_VIBRATION_HZ .. MAX_VIBRATION_HZ
 };
 
 // What goes to the wheel, in DirectInput units: -10000 .. 10000.
@@ -47,10 +49,13 @@ struct Output {
 	long spring_max = 0;
 	long damper = 0;
 	long friction = 0;
+	long vibration = 0;
+	long vibration_hz = 0; // in Hz, 0 while there is no vibration
 	bool operator==(const Output &o) const {
-		return center == o.center && spring_slope == o.spring_slope && spring_max == o.spring_max && damper == o.damper && friction == o.friction;
+		return center == o.center && spring_slope == o.spring_slope && spring_max == o.spring_max && damper == o.damper && friction == o.friction &&
+				vibration == o.vibration && vibration_hz == o.vibration_hz;
 	}
-	long total() const { return spring_max + damper + friction; }
+	long total() const { return spring_max + damper + friction + vibration; }
 };
 
 // The wheel itself. Everything except the constructor and destructor is called from the motor thread.
@@ -90,6 +95,9 @@ public:
 	static constexpr float FADE_IN_SECONDS = 0.5f;
 	static constexpr float MAX_CENTER_SPEED = 1.0f; // per second
 	static constexpr float MAX_LEAD = 0.2f;
+	static constexpr float MIN_VIBRATION_HZ = 10.0f; // slower would swing the wheel around
+	static constexpr float MAX_VIBRATION_HZ = 100.0f;
+	static constexpr float VIBRATION_RISE_SECONDS = 0.1f; // from nothing to the most
 
 private:
 	void run();

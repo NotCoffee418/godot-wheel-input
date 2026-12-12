@@ -73,8 +73,12 @@ func _build_motor(box: VBoxContainer) -> void:
 	_add_slider(box, "strength", "Strongest force allowed", 0.0, 1.0)
 	box.add_child(HSeparator.new())
 	_add_slider(box, "friction", "Friction", 0.0, 1.0)
-	_add_slider(box, "damping", "Damping (more when turning fast)", 0.0, 1.0)
-	_add_slider(box, "centering", "Pull to the middle", 0.0, 1.0)
+	_add_slider(box, "damping", "Damping (more when fast)", 0.0, 1.0)
+	_add_slider(box, "centering", "Centering", 0.0, 1.0)
+	_add_slider(box, "center", "Center to (left .. right)", -0.9, 0.9)
+	_add_slider(box, "vibration", "Vibration", 0.0, 1.0)
+	_add_slider(box, "vibration_hz", "Vibrations per second", 10.0, 100.0)
+	_sliders["vibration_hz"].value = 30.0
 	box.add_child(HSeparator.new())
 	_add_slider(box, "target", "Turn to (left .. right)", -0.9, 0.9)
 	_add_slider(box, "seconds", "Seconds", 0.5, 5.0)
@@ -106,6 +110,9 @@ func _process(_delta: float) -> void:
 		motor.friction = _sliders["friction"].value
 		motor.damping = _sliders["damping"].value
 		motor.centering = _sliders["centering"].value
+		motor.center = _sliders["center"].value
+		motor.vibration = _sliders["vibration"].value
+		motor.vibration_hz = _sliders["vibration_hz"].value
 
 
 func _is_stop_key(event: InputEvent) -> bool:
@@ -169,15 +176,20 @@ func _add_bar(parent: Control, title: String, from: float) -> void:
 
 
 func _add_slider(parent: Control, key: String, title: String, from: float, to: float) -> void:
-	var label := _add_label(parent, "")
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var label := _add_label(row, "")
+	label.custom_minimum_size.x = 280
 	var slider := HSlider.new()
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.min_value = from
 	slider.max_value = to
 	slider.step = 0.01
 	slider.value_changed.connect(func(value: float) -> void: label.text = "%s: %.2f" % [title, value])
 	slider.value = maxf(from, 0.0)
 	label.text = "%s: %.2f" % [title, slider.value]
-	parent.add_child(slider)
+	row.add_child(slider)
 	_sliders[key] = slider
 
 

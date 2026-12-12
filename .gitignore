@@ -5,7 +5,7 @@
 ~*
 
 # C++ build output, the release workflow builds its own library
-native/build/
+addons/wheel_input/native/build/
 addons/wheel_input/bin/*.dll
 
 # editors and operating systems

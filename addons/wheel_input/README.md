@@ -92,31 +92,50 @@ WheelInput.motor.centering = 0.15
 WheelInput.motor.turn_to(0.0, 2.0)
 ```
 
+Everything is off until your game sets it. The addon gives you the effects, what to feel and when is up to you.
+
 | `WheelInput.motor.` | |
 |---|---|
 | `friction` | 0 .. 1, the same resistance at any speed |
 | `damping` | 0 .. 1, more resistance when turning faster |
-| `centering` | 0 .. 1, pull towards the middle |
+| `centering` | 0 .. 1, pull towards `center` |
+| `center` | -1 .. 1, where `centering` pulls to. 0 is the middle |
+| `vibration` | 0 .. 1, how hard the wheel vibrates |
+| `vibration_hz` | 10 .. 100, how many times per second |
 | `max_strength` | 0 .. 1, the most force everything together may use. Starts at the project setting |
 | `turn_to(target, seconds)` | turns the wheel to -1 .. 1, then lets go. Returns false if it can't start |
 | `turn_finished(arrived)` | signal, `arrived` is false if the turn was cancelled |
 | `is_turning()` | true during `turn_to()` |
-| `stop()` | cancels a turn, sets friction, damping and centering to 0, and lets go right away |
+| `stop()` | cancels a turn, sets all effects to 0, and lets go right away |
 | `available()` | true if there is a wheel with a motor |
 | `status()` | what the motor is doing, as text |
 | `force()` | the most force the motor can give right now |
 | `wheel_position()` | -1 .. 1, read by the motor library instead of Godot |
 
-Friction, damping and centering stay on until you change them. They are off during a `turn_to()`.
+The effects stay on until you change them. They are off during a `turn_to()`. Together they never use more than
+`max_strength`: when they ask for more, they are all scaled down.
 Without a wheel or on another system than Windows, all of this does nothing, so you don't have to check for it.
+
+For example an engine you can feel, and a wheel that pulls against a slide:
+
+```gdscript
+func _physics_process(_delta: float) -> void:
+	WheelInput.motor.vibration = lerpf(0.04, 0.12, throttle)
+	WheelInput.motor.vibration_hz = lerpf(20.0, 70.0, rpm / max_rpm)
+	WheelInput.motor.centering = 0.5
+	WheelInput.motor.center = slide_angle / max_steer_angle
+```
+
+`demo/demo.gd` in this repo does this for a whole car.
 
 ### Safety
 
 - The wheel is let go when the game is paused, tabbed out, frozen or crashed, and when another program takes the motor.
-  After that friction, damping and centering fade back in, but a turn stays cancelled.
+  After that the effects fade back in, but a turn stays cancelled.
 - Holding the wheel cancels a turn.
 - Force always fades in, the turning speed is limited, and `max_strength` is 0.3 by default.
-- Only resistance and springs are used, never a force that just pushes.
+- Only resistance, springs and vibration are used, never a force that just pushes.
+- `centering` with a `center` other than 0 does turn the wheel by itself if nobody holds it.
 
 Still: keep thumbs out of the spokes, and try new values in the panel with a low strength first.
 

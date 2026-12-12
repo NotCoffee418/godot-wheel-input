@@ -3,13 +3,15 @@ extends Node
 ##     WheelInput.motor.friction = 0.4          heavier steering, stays until changed
 ##     WheelInput.motor.turn_to(0.0, 2.0)       turn to the middle in 2 seconds, then let go
 ##     WheelInput.motor.stop()                  let go of everything right away
+## Nothing happens until the game asks for it, so what to feel and when is up to the game.
 ## Lets go by itself when the game is paused, tabbed out or frozen, and when another program takes the
-## motor. After that friction, damping and centering fade back in, but a turn stays cancelled.
+## motor. After that everything fades back in, but a turn stays cancelled.
 ## Does nothing without the native library or a force feedback wheel, see available().
 
 ## arrived is false when it was cancelled, or when someone held the wheel.
 signal turn_finished(arrived: bool)
 
+const MAX_CENTER := 0.95  # stay away from the end stops
 const MAX_TURN_SPEED := 0.4  # per second, 1 is from the middle to full lock
 const MAX_BEHIND := 0.15  # how far the wheel may stay behind a turn before it gives up
 const MAX_BEHIND_SECONDS := 0.4
@@ -37,6 +39,18 @@ var damping := 0.0:
 var centering := 0.0:
 	set(value):
 		centering = clampf(value, 0.0, 1.0)
+## Where centering pulls to, -1 full left .. 1 full right. 0 is the middle.
+var center := 0.0:
+	set(value):
+		center = clampf(value, -MAX_CENTER, MAX_CENTER)
+## How hard the wheel vibrates, 0 .. 1. For an engine, kerbs, gravel and so on.
+var vibration := 0.0:
+	set(value):
+		vibration = clampf(value, 0.0, 1.0)
+## How many times per second it vibrates, 10 .. 100.
+var vibration_hz := 30.0:
+	set(value):
+		vibration_hz = clampf(value, 10.0, 100.0)
 ## The most force everything together may use, 0 .. 1 of what the wheel can do.
 var max_strength := 0.3:
 	set(value):
@@ -62,8 +76,10 @@ func available() -> bool:
 func status() -> String:
 	if _driver:
 		return STATUS[_state()]
-	if ClassDB.class_exists(&"WheelMotorDriver"):
+	if _library_fits():
 		return STATUS[0]
+	if ClassDB.class_exists(&"WheelMotorDriver"):
+		return "wheel_motor.dll is too old, run addons/wheel_input/native/build.bat and restart Godot"
 	if OS.get_name() != "Windows":
 		return "only works on Windows"
 	# the releases include the library, a clone of the repo does not
@@ -98,7 +114,7 @@ func turn_to(target: float, seconds := 1.5) -> bool:
 	if not available() or not _driver.call(&"has_position") or get_tree().paused or not _focused:
 		return false
 	_turn_from = wheel_position()
-	_turn_target = clampf(target, -0.95, 0.95)  # stay away from the end stops
+	_turn_target = clampf(target, -MAX_CENTER, MAX_CENTER)
 	_turn_seconds = maxf(maxf(seconds, 0.1), absf(_turn_target - _turn_from) / MAX_TURN_SPEED)
 	_turn_time = 0.0
 	_behind_time = 0.0
@@ -106,11 +122,13 @@ func turn_to(target: float, seconds := 1.5) -> bool:
 	return true
 
 
-## Cancels a turn, sets friction, damping and centering to 0, and lets go of the wheel right away.
+## Cancels a turn, sets friction, damping, centering, center and vibration to 0, and lets go right away.
 func stop() -> void:
 	friction = 0.0
 	damping = 0.0
 	centering = 0.0
+	center = 0.0
+	vibration = 0.0
 	_let_go()
 
 
@@ -127,9 +145,15 @@ func use_wheel(device: int, inverted: bool) -> void:
 		return
 	_close()
 	_wheel_ids = ids
-	if ids != Vector2i.ZERO and ClassDB.class_exists(&"WheelMotorDriver"):
+	if ids != Vector2i.ZERO and _library_fits():
 		_driver = ClassDB.instantiate(&"WheelMotorDriver")
 		_driver.call(&"open", ids.x, ids.y, DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))
+
+
+# after updating a clone of the repo, the library can still be the old one
+func _library_fits() -> bool:
+	return ClassDB.class_exists(&"WheelMotorDriver") and \
+			ClassDB.class_get_method_argument_count(&"WheelMotorDriver", &"feed") == 8
 
 
 func _state() -> int:
@@ -172,13 +196,14 @@ func _process(delta: float) -> void:
 		_update_turn(delta)
 	if _turning:
 		# a bit of damping against overshoot, and no friction to fight against
-		_feed(_turn_center(), 1.0, 0.2, 0.0, 4.0)
+		_feed(_turn_center(), 1.0, 0.2, 0.0, 4.0, 0.0)
 	else:
-		_feed(0.0, centering, damping, friction, 0.0)
+		_feed(center, centering, damping, friction, 0.0, vibration)
 
 
-func _feed(center: float, spring: float, damper: float, rub: float, stiffness: float) -> void:
-	_driver.call(&"feed", -center if _inverted else center, spring, damper, rub, stiffness, max_strength)
+func _feed(target: float, spring: float, damper: float, rub: float, stiffness: float, shake: float) -> void:
+	_driver.call(&"feed", -target if _inverted else target, spring, damper, rub, stiffness, max_strength,
+			shake, vibration_hz)
 
 
 func _turn_center() -> float:
