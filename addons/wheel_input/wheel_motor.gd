@@ -4,8 +4,8 @@ extends Node
 ##     WheelInput.motor.turn_to(0.0, 2.0)       turn to the middle in 2 seconds, then let go
 ##     WheelInput.motor.stop()                  let go of everything right away
 ## Nothing happens until the game asks for it, so what to feel and when is up to the game.
-## Lets go by itself when the game is paused, tabbed out or frozen, and when another program takes the
-## motor. After that everything fades back in, but a turn stays cancelled.
+## Lets go by itself when the game is paused, tabbed out (see needs_focus) or frozen, and when another
+## program takes the motor. After that everything fades back in, but a turn stays cancelled.
 ## Does nothing without the native library or a force feedback wheel, see available().
 
 ## arrived is false when it was cancelled, or when someone held the wheel.
@@ -22,8 +22,10 @@ const STATUS: Array[String] = [
 	"let go, the game was frozen", "let go, another program is using the motor", "wheel not found",
 	"this wheel has no force feedback", "could not open the wheel",
 ]
+const STATUS_PAUSED := "let go, the game is paused"
 const STATE_READY := 1
 const STATE_ACTIVE := 2
+const STATE_NOT_FOCUSED := 3
 const STATE_TAKEN := 5
 const LIBRARY := "res://addons/wheel_input/bin/wheel_motor.dll"
 
@@ -67,6 +69,15 @@ var vibration2_hz := 30.0:
 var max_strength := 0.3:
 	set(value):
 		max_strength = clampf(value, 0.0, 1.0)
+## Let go while another window is active. Turn this off for VR, where the driver can't see which window
+## is active. Everything else that lets go of the wheel keeps working.
+var needs_focus := true:
+	set(value):
+		needs_focus = value
+		if _driver:
+			_driver.call(&"set_needs_focus", needs_focus)
+		if _is_tabbed_out():
+			_let_go()
 
 var _driver: Object  # WheelMotorDriver from the native library
 var _wheel_ids := Vector2i.ZERO  # (vendor, product) that is open
@@ -87,6 +98,11 @@ func available() -> bool:
 
 func status() -> String:
 	if _driver:
+		# the library can't know these, it only sees that the game asks for nothing
+		if available() and get_tree().paused:
+			return STATUS_PAUSED
+		if available() and _is_tabbed_out():
+			return STATUS[STATE_NOT_FOCUSED]
 		return STATUS[_state()]
 	if _library_fits():
 		return STATUS[0]
@@ -123,7 +139,7 @@ func turn_to(target: float, seconds := 1.5) -> bool:
 	_end_turn(false)
 	if not is_finite(target) or not is_finite(seconds) or max_strength <= 0.0:
 		return false
-	if not available() or not _driver.call(&"has_position") or get_tree().paused or not _focused:
+	if not available() or not _driver.call(&"has_position") or get_tree().paused or _is_tabbed_out():
 		return false
 	_turn_from = wheel_position()
 	_turn_target = clampf(target, -MAX_CENTER, MAX_CENTER)
@@ -160,13 +176,18 @@ func use_wheel(device: int, inverted: bool) -> void:
 	_wheel_ids = ids
 	if ids != Vector2i.ZERO and _library_fits():
 		_driver = ClassDB.instantiate(&"WheelMotorDriver")
+		_driver.call(&"set_needs_focus", needs_focus)
 		_driver.call(&"open", ids.x, ids.y, DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))
 
 
 # after updating a clone of the repo, the library can still be the old one
 func _library_fits() -> bool:
 	return ClassDB.class_exists(&"WheelMotorDriver") and \
-			ClassDB.class_get_method_argument_count(&"WheelMotorDriver", &"feed") == 10
+			ClassDB.class_has_method(&"WheelMotorDriver", &"set_needs_focus")
+
+
+func _is_tabbed_out() -> bool:
+	return needs_focus and not _focused
 
 
 func _state() -> int:
@@ -194,7 +215,8 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_focused = false
-		_let_go()
+		if needs_focus:
+			_let_go()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_focused = true
 
@@ -202,7 +224,7 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if not _driver:
 		return
-	if get_tree().paused or not _focused:
+	if get_tree().paused or _is_tabbed_out():
 		_let_go()
 		return
 	if _turning:

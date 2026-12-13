@@ -52,6 +52,7 @@ const Method METHODS[] = {
 		motor.feed(c);
 	} },
 	{ "let_go", NOTHING, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &) { motor.let_go(); } },
+	{ "set_needs_focus", NOTHING, BOOL, 1, { "needs_focus" }, [](wheel::Motor &motor, const Value *args, Value &) { motor.set_needs_focus(args[0].b); } },
 	{ "get_state", INT, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &result) { result.i = motor.get_state(); } },
 	{ "get_position", FLOAT, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &result) { result.f = motor.get_position(); } },
 	{ "has_position", BOOL, NOTHING, 0, {}, [](wheel::Motor &motor, const Value *, Value &result) { result.b = motor.has_position(); } },
@@ -129,7 +130,11 @@ void call_typed(void *p_method, GDExtensionClassInstancePtr p_instance, const GD
 	const Method &method = *static_cast<const Method *>(p_method);
 	Value args[MAX_ARGUMENTS] = {}, result = {};
 	for (int i = 0; i < method.argument_count; i++) {
-		args[i] = *static_cast<const Value *>(p_args[i]); // only int and float, both as big as a Value
+		if (method.takes == BOOL) {
+			args[i].b = *static_cast<const GDExtensionBool *>(p_args[i]);
+		} else {
+			args[i] = *static_cast<const Value *>(p_args[i]); // int and float are as big as a Value
+		}
 	}
 	method.run(*static_cast<wheel::Motor *>(p_instance), args, result);
 	if (method.returns == BOOL) {

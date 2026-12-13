@@ -15,7 +15,8 @@
 //   the wheel, and vibration is too fast to turn it. There is no effect that just pushes in one direction.
 // - All effects together never exceed the given strength.
 // - Lets go when feed() is not called for a moment: the game hangs, loads, or is at a breakpoint.
-// - Lets go when the game is not the active window, or when another program takes the motor.
+// - Lets go when the game is not the active window, unless set_needs_focus(false), or when another program
+//   takes the motor.
 // - Every effect ends by itself within a second unless it is renewed, so also when the game crashes.
 // - Forces always fade in, and the spring center only moves at a limited speed.
 namespace wheel {
@@ -85,6 +86,7 @@ public:
 	void close();
 	void feed(const Command &p_command); // call every frame while force is wanted
 	void let_go(); // until the next feed()
+	void set_needs_focus(bool p_needs) { needs_focus = p_needs; } // false: stay on while another window is active
 
 	State get_state() const { return state; }
 	float get_position() const { return position; }
@@ -114,6 +116,7 @@ private:
 	Command command;
 	int64_t last_feed = 0; // 0 = never, or let go
 	std::atomic<bool> quit{ false };
+	std::atomic<bool> needs_focus{ true };
 	std::atomic<State> state{ STATE_CLOSED };
 	std::atomic<float> position{ 0.0f };
 	std::atomic<bool> position_known{ false };

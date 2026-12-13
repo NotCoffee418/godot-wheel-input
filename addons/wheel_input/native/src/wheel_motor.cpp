@@ -135,7 +135,7 @@ void Motor::control() {
 			next = STATE_IDLE;
 		} else if (now - fed_at > FEED_TIMEOUT_MS) {
 			next = STATE_NOT_FED;
-		} else if (!backend->focused()) {
+		} else if (needs_focus && !backend->focused()) {
 			next = STATE_NOT_FOCUSED;
 		} else if (last_wanted == 0 || now - last_wanted > IDLE_MS) {
 			next = STATE_IDLE;

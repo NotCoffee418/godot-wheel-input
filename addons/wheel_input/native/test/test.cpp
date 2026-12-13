@@ -120,6 +120,16 @@ int main() {
 		ok(!s.active && m.get_state() == STATE_NOT_FOCUSED && m.get_force_limit() == 0.0f, "tabbed out lets go", m.get_state());
 		s.focused = true; wait(0.06f, [&] { m.feed(want(1.0f, 1.0f)); }); ok(s.active && s.total < 3000, "tabbed in comes back softly", s.total);
 	}
+	{ // another window is active, but the game doesn't need the focus, like in VR
+		Sim s; Motor m; m.set_needs_focus(false); m.open(std::make_unique<SimBackend>(s)); s.focused = false;
+		wait(0.8f, [&] { m.feed(want(1.0f, 1.0f)); }); ok(s.active && s.total == 10000 && m.get_state() == STATE_ACTIVE, "stays on without focus", s.total);
+		wait(0.35f); ok(!s.active && m.get_state() == STATE_NOT_FED, "frozen game still lets go without focus", m.get_state());
+		wait(0.3f, [&] { m.feed(want(1.0f, 1.0f)); }); ok(s.active, "comes back without focus");
+		s.taken = true; wait(0.1f, [&] { m.feed(want(1.0f, 1.0f)); }); ok(!s.active && m.get_state() == STATE_TAKEN, "another program can still take it", m.get_state());
+		s.taken = false; wait(1.3f, [&] { m.feed(want(1.0f, 1.0f)); }); ok(s.active, "and gets it back without focus");
+		m.set_needs_focus(true); wait(0.03f, [&] { m.feed(want(1.0f, 1.0f)); });
+		ok(!s.active && m.get_state() == STATE_NOT_FOCUSED, "needing the focus again lets go", m.get_state());
+	}
 	{ // another program takes the motor
 		Sim s; Motor m; m.open(std::make_unique<SimBackend>(s));
 		wait(0.3f, [&] { m.feed(want(1.0f, 1.0f)); });

@@ -105,6 +105,7 @@ Everything is off until your game sets it. The addon gives you the effects, what
 | `vibration_hz` | 10 .. 100, how many times per second |
 | `vibration2`, `vibration2_hz` | a second vibration at the same time, like a skid or kerb on top of the engine |
 | `max_strength` | 0 .. 1, the most force everything together may use. Starts at the project setting |
+| `needs_focus` | true by default, false keeps the motor on while another window is active. For [VR](#vr) |
 | `turn_to(target, seconds)` | turns the wheel to -1 .. 1, then lets go. Returns false if it can't start |
 | `turn_finished(arrived)` | signal, `arrived` is false if the turn was cancelled |
 | `is_turning()` | true during `turn_to()` |
@@ -132,10 +133,22 @@ func _physics_process(_delta: float) -> void:
 
 `demo/demo.gd` in this repo does this for a whole car.
 
+### VR
+
+With a headset on, the driver can't see which window is active on the PC. Without this, a popup or a click on another
+program turns the force feedback off until someone clicks the game again:
+
+```gdscript
+WheelInput.motor.needs_focus = false
+```
+
+Also turn off "Ignore Joypad on Unfocused Application" in Project Settings, otherwise the wheel and pedals stop too.
+
 ### Safety
 
 - The wheel is let go when the game is paused, tabbed out, frozen or crashed, and when another program takes the motor.
   After that the effects fade back in, but a turn stays cancelled.
+  Only letting go when tabbed out can be turned off, with [`needs_focus`](#vr).
 - Holding the wheel cancels a turn.
 - Force always fades in, the turning speed is limited, and `max_strength` is 0.3 by default.
 - Only resistance, springs and vibration are used, never a force that just pushes.
@@ -189,7 +202,7 @@ func set_gas_axis(axis: int) -> void:
   Turn the wheel a bit.
 - **A pedal or the handbrake reads 0 until it's used once:** on purpose, Godot doesn't know its real position before that.
 - **Everything reads 0 while tabbed out:** turn off "Ignore Joypad on Unfocused Application" in Project Settings.
-  The motor always lets go while tabbed out.
+  The motor also lets go while tabbed out, unless [`needs_focus`](#vr) is false.
 - **The motor is greyed out in the panel:** the text above it says why. "The native library is not loaded" usually goes
   away with Project > Reload Current Project. If `wheel_motor.dll` is missing, see
   [Building the library](#building-the-library).
