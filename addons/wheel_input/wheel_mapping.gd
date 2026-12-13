@@ -6,7 +6,10 @@ extends Resource
 ## Part of the joypad name to look for. Godot prints the names when debug print is on.
 ## Leave empty to accept any joypad, only useful if just one is connected.
 @export var device_name := ""
-## Values smaller than this count as 0.
+## Steering values smaller than this count as 0. Best kept at 0: on a 1080 degree wheel, 0.01 is already
+## more than 5 degrees to each side without steering.
+@export_range(0.0, 0.1, 0.001) var steer_deadzone := 0.0
+## Pedal values smaller than this count as 0.
 @export_range(0.0, 0.5, 0.01) var deadzone := 0.02
 
 @export_group("Axes")

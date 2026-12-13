@@ -184,7 +184,7 @@ func steer() -> float:
 	var x := Input.get_joy_axis(wheel_device, wheel_mapping.steer_axis as JoyAxis)
 	if wheel_mapping.invert_steer:
 		x = -x
-	return signf(x) * _cut_deadzone(absf(x), wheel_mapping.deadzone)
+	return signf(x) * _cut_deadzone(absf(x), wheel_mapping.steer_deadzone)
 
 
 func throttle() -> float:
